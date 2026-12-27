@@ -72,8 +72,9 @@ jobs:
 
         # Full PHP x Laravel x dependency matrix on Linux, so every supported Laravel
         # major is tested.
-        # macOS and Windows only on the oldest and newest PHP with the newest Laravel,
-        # which keeps macOS jobs under the free-plan concurrency limit.
+        # Windows only on the oldest and newest PHP with the newest Laravel. macOS is in
+        # macos.yml: its runners are sometimes never assigned, which fails a run after
+        # a 15-minute wait.
         strategy:
             fail-fast: false
             matrix:
@@ -84,8 +85,6 @@ jobs:
                 include:
                     - { laravel: 12, testbench: "10.*" }
                     - { laravel: 13, testbench: "11.*" }
-                    - { os: macos-latest, php: 8.3, laravel: 13, testbench: "11.*", deps: highest }
-                    - { os: macos-latest, php: 8.5, laravel: 13, testbench: "11.*", deps: highest }
                     - { os: windows-latest, php: 8.3, laravel: 13, testbench: "11.*", deps: highest }
                     - { os: windows-latest, php: 8.5, laravel: 13, testbench: "11.*", deps: highest }
 
