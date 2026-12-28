@@ -41,6 +41,8 @@ class AadhaarOffline extends OfflineKycReader
      * Store the resident photo under a random name on the configured (private) disk.
      *
      * Returns the stored path, or null when the payload has no photo.
+     *
+     * @throws AadhaarOfflineException when the photo could not be saved
      */
     public function storePhoto(OfflineKyc $kyc, ?string $directory = null, ?string $disk = null): ?string
     {
@@ -56,7 +58,12 @@ class AadhaarOffline extends OfflineKycReader
 
         $path = rtrim($directory ?? $this->photoDirectory, '/') . '/' . Str::random(40) . '.' . $photo->extension();
 
-        $this->filesystem->disk($disk ?? $this->photoDisk)->put($path, $photo->contents(), 'private');
+        $disk ??= $this->photoDisk;
+
+        // A disk answers false instead of throwing unless its "throw" option is on.
+        if ($this->filesystem->disk($disk)->put($path, $photo->contents(), 'private') === false) {
+            throw new AadhaarOfflineException(sprintf('The photo could not be saved on the "%s" disk.', $disk ?? 'default'));
+        }
 
         return $path;
     }
