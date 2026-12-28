@@ -28,7 +28,7 @@ Not using Laravel? Install `itxshakil/aadhaar-offline` directly.
 
 > **Status: 0.x.** The test suite uses synthetic, self-signed fixtures.
 > The Offline e-KYC ZIP path has also been checked against a real 2026 UIDAI download and UIDAI's published `uidai_offline_publickey_2026.cer`.
-> Secure QR follows UIDAI's published layout and well-maintained open-source decoders, but has not yet been checked against a real card.
+> Secure QR has also been checked against a real e-Aadhaar QR code.
 > Before relying on it in production, run `php artisan aadhaar-offline:check` on a real file with the current UIDAI certificate.
 > Please [open an issue](https://github.com/itxshakil/laravel-aadhaar-offline/issues) if anything differs.
 
