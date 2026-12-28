@@ -6,13 +6,16 @@ namespace Shakil\AadhaarOffline\Tests\Feature;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use Shakil\AadhaarOffline\AadhaarOffline as AadhaarOfflineManager;
 use Shakil\AadhaarOffline\Contracts\Verifier;
 use Shakil\AadhaarOffline\Events\OfflineKycRejected;
 use Shakil\AadhaarOffline\Events\OfflineKycVerified;
+use Shakil\AadhaarOffline\Exceptions\AadhaarOfflineException;
 use Shakil\AadhaarOffline\Exceptions\InvalidShareCodeException;
 use Shakil\AadhaarOffline\Exceptions\InvalidSignatureException;
 use Shakil\AadhaarOffline\Exceptions\StaleKycException;
@@ -124,6 +127,21 @@ class AadhaarOfflineTest extends TestCase
         $this->assertStringEndsWith('.png', $path);
         $this->assertStringNotContainsString('2468', basename($path, '.png'));
         Storage::disk('local')->assertExists($path);
+    }
+
+    public function test_a_photo_that_could_not_be_saved_is_an_error_not_a_path(): void
+    {
+        // What a disk answers when a write fails and its "throw" option is off, Laravel's default.
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('put')->once()->andReturn(false);
+        Storage::set('full', $disk);
+
+        $kyc = AadhaarOffline::verifyXml(Fixtures::signedXml());
+
+        $this->expectException(AadhaarOfflineException::class);
+        $this->expectExceptionMessageMatches('/could not be saved on the "full" disk/');
+
+        AadhaarOffline::storePhoto($kyc, disk: 'full');
     }
 
     private function refreshManager(): void
