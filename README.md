@@ -263,7 +263,12 @@ UIDAI's scheme is SHA-256 of `value + shareCode`, repeated *N* times, where *N* 
 
 ## Privacy and Storage
 
-Aadhaar data is regulated. The defaults are chosen so you don't leak it by accident:
+Aadhaar data is regulated.
+
+- **You may have to register with UIDAI first.** Rules published on [9 December 2025](https://uidai.gov.in/images/Gazette_dated_9_dec_2025.pdf) describe registration for organisations that verify Aadhaar offline. Check with UIDAI or a lawyer whether they apply to you; this package can't tell.
+- **A valid signature proves that UIDAI issued the file, not that the person who sent it is the holder.** Anyone who has the file and its share code can send it. To tie it to a person, match the mobile number with `matchesMobile()` and confirm that number with an OTP.
+
+The defaults are chosen so you don't leak personal data by accident:
 
 - The full Aadhaar number is **never** part of the result. Only the last four digits are, from the reference ID.
 - `toArray()`, `json_encode()`, `dd()` and `dump()` leave out the share code, mobile/email hashes and raw XML. The photo is only included with `toArray(withPhoto: true)`.
@@ -274,6 +279,8 @@ Aadhaar data is regulated. The defaults are chosen so you don't leak it by accid
 $path = AadhaarOffline::storePhoto($kyc);               // config disk + directory
 $path = AadhaarOffline::storePhoto($kyc, 'kyc/photos', 's3-private');
 ```
+
+It throws an `AadhaarOfflineException` when the photo can't be saved, and returns `null` when the payload has none.
 
 - Store Aadhaar numbers masked with the cast:
 
@@ -345,32 +352,33 @@ Style it through the `aadhaar-offline-*` classes, or publish the view with `php 
 | `OfflineKycVerified` | `verify()` succeeded | `referenceId`, `maskedAadhaar`, `generatedAt` |
 | `OfflineKycRejected` | `verify()` failed | `referenceId`, `reason`, `exception` (class name) |
 
-A good fit for an audit trail, e.g. with [`itxshakil/laravel-audit-trail`](https://github.com/itxshakil/laravel-audit-trail):
+A good fit for an audit trail, for example in a log channel of its own:
 
 ```php
 // AppServiceProvider::boot()
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Shakil\AadhaarOffline\Events\OfflineKycRejected;
 use Shakil\AadhaarOffline\Events\OfflineKycVerified;
-use Shakil\AuditTrail\Facades\AuditTrail;
 
 Event::listen(function (OfflineKycVerified $event): void {
-    if ($user = auth()->user()) {
-        AuditTrail::on($user)->by($user)->event('aadhaar_verified')
-            ->changes(null, ['reference_id' => $event->referenceId, 'masked_aadhaar' => $event->maskedAadhaar])
-            ->log();
-    }
+    Log::channel('audit')->info('aadhaar_verified', [
+        'user_id' => auth()->id(),
+        'reference_id' => $event->referenceId,
+        'masked_aadhaar' => $event->maskedAadhaar,
+    ]);
 });
 
 Event::listen(function (OfflineKycRejected $event): void {
-    if ($user = auth()->user()) {
-        AuditTrail::on($user)->by($user)->event('aadhaar_rejected')
-            ->changes(null, ['reference_id' => $event->referenceId, 'reason' => $event->exception])
-            ->log();
-    }
+    Log::channel('audit')->warning('aadhaar_rejected', [
+        'user_id' => auth()->id(),
+        'reference_id' => $event->referenceId,
+        'reason' => $event->exception,
+    ]);
 });
 ```
 
+Add the `audit` channel to `config/logging.php`.
 Both events carry no personal data, so the audit log stays free of it too.
 
 ---
